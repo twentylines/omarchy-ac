@@ -15,7 +15,7 @@ Column {
   BorderSurface {
     id: heroCard
     width: parent.width
-    height: Style.space(84)
+    height: climateIcon.height + 2 * heroRow.spacing
     radius: root.panelRadius
     color: root.surfaceColor(root.alpha(root.accentColor, root.isOn ? 0.10 : 0.04))
     gradient: Gradient {
@@ -28,8 +28,7 @@ Column {
 
     Rectangle {
       anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: Style.space(16)
+      x: heroRow.x + climateIcon.x + (climateIcon.width - width) / 2
       width: Style.space(44)
       height: Style.space(3)
       radius: height / 2
@@ -37,9 +36,10 @@ Column {
     }
 
     Row {
+      id: heroRow
       anchors.fill: parent
-      anchors.margins: Style.space(12)
-      spacing: Style.space(12)
+      anchors.margins: spacing
+      spacing: Style.space(13)
 
       BorderSurface {
         id: climateIcon
@@ -53,6 +53,7 @@ Column {
         Rectangle {
           id: iconGlow
           anchors.centerIn: parent
+          anchors.alignWhenCentered: false
           width: Style.space(42)
           height: width
           radius: width / 2
@@ -92,7 +93,7 @@ Column {
       Column {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, parent.width - climateIcon.width
-          - (heroActions.visible ? heroActions.implicitWidth : 0) - parent.spacing * 2)
+          - parent.spacing - (heroActions.visible ? heroActions.implicitWidth + parent.spacing : 0))
         spacing: Style.space(3)
 
         Row {

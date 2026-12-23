@@ -86,17 +86,11 @@ if ! command -v omarchy >/dev/null 2>&1; then
 fi
 
 if ((remove_external_history == 1)); then
-  [[ "$ssh_target" =~ ^[A-Za-z0-9_.:@\-\[\]]+$ ]] || die "the SSH target is invalid"
-  [[ "$ssh_target" == *@* && "$ssh_target" != *"@"*"@"* ]] || die "the SSH target must look like user@host"
+  target_pattern='^[A-Za-z0-9_.][A-Za-z0-9_.-]*@([A-Za-z0-9_.:-]+|\[[A-Fa-f0-9:.]+\])$'
+  [[ "$ssh_target" =~ $target_pattern ]] || die "the SSH target must look like user@host"
   [[ "$ssh_port" =~ ^[0-9]+$ ]] || die "the SSH port must be a number between 1 and 65535"
   ((10#$ssh_port >= 1 && 10#$ssh_port <= 65535)) || die "the SSH port must be a number between 1 and 65535"
-  if [[ "$history_path" == "~/*" ]]; then
-    :
-  elif [[ "$history_path" == /* ]]; then
-    :
-  else
-    die "the history path must start with ~/ or /"
-  fi
+  [[ "$history_path" == "~/"* || "$history_path" == /* ]] || die "the history path must start with ~/ or /"
   [[ "$history_path" =~ ^[A-Za-z0-9_./~_-]+$ ]] || die "the history path contains unsupported characters"
   [[ "$history_path" != *..* ]] || die "the history path cannot contain .."
   [[ -f "$SCRIPT_DIR/uninstall-remote-history.sh" ]] || die "the external cleanup script is missing"

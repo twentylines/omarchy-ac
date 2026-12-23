@@ -215,9 +215,15 @@ marketplace validation for the new commit. Do not restore the mutable tag: a
 tag can change the executable image without a corresponding plugin commit or
 marketplace review.
 
-The container is not removed by normal plugin removal. **Remove everything**
-is the explicit cleanup option for the plugin-managed container and its data;
-unrelated Docker resources are left alone.
+Normal plugin removal keeps Home Assistant. **Remove everything** checks for
+the ownership marker that setup writes only when it creates a new data
+directory. If a container exists, its management label and `/config` bind
+mount must also match. If the container is already gone, cleanup still
+requires a valid marker and a successful Docker listing.
+
+If Docker checks fail or the marker is missing or invalid, removal stops.
+This protects older installations without a marker. Choose **Remove app +
+logger** or **Remove plugin only** to keep Home Assistant in place.
 
 ## Uninstall
 
@@ -231,7 +237,8 @@ The three choices are individually confirmed:
   Assistant resources.
 
 External cleanup is safe to repeat and removes only the named logger files and
-user systemd units. It does not delete unrelated server or Docker data.
+user systemd units. It keeps custom history files unless the installed logger
+configuration confirms their path.
 
 ## Development checks
 

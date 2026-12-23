@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Safe by design: this removes only the Home Assistant Container and data
-# created by setup-homeassistant.sh. It refuses a container with the same name
-# unless the plugin's management label is present. It does not remove Docker,
-# the Home Assistant image, firewall rules, or any other container/data.
-
 umask 077
 
 if [[ -z "${HOME:-}" ]]; then
@@ -13,10 +8,12 @@ if [[ -z "${HOME:-}" ]]; then
   exit 2
 fi
 
-readonly CONTAINER_NAME="omarchy-homeassistant"
-readonly MANAGED_LABEL="io.omarchy.homeassistant-ac.managed"
-readonly DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-readonly CONFIG_DIR="${DATA_HOME}/omarchy/homeassistant"
+source "$(dirname -- "${BASH_SOURCE[0]}")/local-homeassistant.sh"
+
+fail() {
+  echo "Local Home Assistant cleanup stopped: $1" >&2
+  exit 4
+}
 
 if (($# > 0)); then
   case "$1" in
@@ -32,9 +29,9 @@ if (($# > 0)); then
   esac
 fi
 
-if [[ "$CONFIG_DIR" != "$DATA_HOME/omarchy/homeassistant" || "$CONFIG_DIR" == "/" || "$CONFIG_DIR" == "$HOME" ]]; then
-  echo "Local Home Assistant cleanup stopped: the data path is unsafe." >&2
-  exit 2
+check_data_path
+if [[ -e "$CONFIG_DIR" ]]; then
+  verify_data_owner
 fi
 
 docker_bin="$(command -v docker || true)"
@@ -61,37 +58,23 @@ else
   exit 0
 fi
 
-docker_exec() {
-  "${docker_cmd[@]}" "$@"
-}
-
-container_found=0
-if docker_exec container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-  container_found=1
-  managed="$(docker_exec container inspect \
-    --format '{{ index .Config.Labels "io.omarchy.homeassistant-ac.managed" }}' \
-    "$CONTAINER_NAME" 2>/dev/null || true)"
-  if [[ "$managed" != "true" ]]; then
-    echo "A different Docker container already uses the name $CONTAINER_NAME." >&2
-    echo "Nothing was removed." >&2
-    exit 4
-  fi
-
-  running="$(docker_exec container inspect --format '{{.State.Running}}' \
-    "$CONTAINER_NAME" 2>/dev/null || true)"
+inspect_container
+if [[ -n "$container_id" ]]; then
+  verify_data_owner
   if [[ "$running" == "true" ]]; then
     echo "Stopping the plugin-managed Home Assistant container…"
-    docker_exec stop --time 60 "$CONTAINER_NAME" >/dev/null
+    docker_exec stop --time 60 "$container_id" >/dev/null
   fi
-  docker_exec rm "$CONTAINER_NAME" >/dev/null
+  docker_exec rm "$container_id" >/dev/null
   echo "Plugin-managed Home Assistant container removed."
 fi
 
 if [[ -e "$CONFIG_DIR" || -L "$CONFIG_DIR" ]]; then
+  verify_data_owner
   echo "Removing plugin-managed Home Assistant data from $CONFIG_DIR…"
-  rm -rf -- "$CONFIG_DIR"
+  rm -rf --one-file-system -- "$CONFIG_DIR"
   echo "Plugin-managed Home Assistant data removed."
-elif ((container_found == 0)); then
+elif [[ -z "$container_id" ]]; then
   echo "No plugin-managed local Home Assistant installation was found."
 fi
 

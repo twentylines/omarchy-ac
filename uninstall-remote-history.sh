@@ -40,8 +40,8 @@ while (($# > 0)); do
   esac
 done
 
-if [[ "$history_path" == "~/*" ]]; then
-  history_path="$HOME/${history_path#~/}"
+if [[ "$history_path" == "~/"* ]]; then
+  history_path="$HOME/${history_path#\~/}"
 elif [[ "$history_path" != /* ]]; then
   die "history path must start with ~/ or /"
 fi
@@ -63,10 +63,27 @@ paths=(
   "$config_path"
   "$service_path"
   "$timer_path"
-  "$history_path"
+  "$default_history_path"
 )
 if [[ "$history_path" != "$default_history_path" ]]; then
-  paths+=("$default_history_path")
+  if [[ -f "$config_path" && ! -L "$config_path" && -O "$config_path" ]] &&
+      python3 - "$config_path" "$history_path" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+try:
+    configured = json.loads(Path(sys.argv[1]).read_text())["history_path"]
+    matches = Path(configured).expanduser() == Path(sys.argv[2])
+except (KeyError, OSError, RuntimeError, TypeError, ValueError):
+    matches = False
+sys.exit(0 if matches else 1)
+PY
+  then
+    paths+=("$history_path")
+  else
+    echo "Keeping custom history file because the installed logger configuration could not confirm its path." >&2
+  fi
 fi
 
 found=0

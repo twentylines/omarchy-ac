@@ -5,11 +5,8 @@ set -Eeuo pipefail
 # manifest. Update this digest only after reviewing the new Home Assistant
 # release and triggering fresh marketplace validation for the resulting commit.
 readonly IMAGE="ghcr.io/home-assistant/home-assistant@sha256:3e6710a7ab2a61311d9d899b719f6c3657791c63e8f4942cec4ebc42401d6b76"
-readonly CONTAINER_NAME="omarchy-homeassistant"
 readonly SERVER_URL="http://127.0.0.1:8123"
-readonly MANAGED_LABEL="io.omarchy.homeassistant-ac.managed"
-readonly DATA_HOME="${XDG_DATA_HOME:-${HOME:-}/.local/share}"
-readonly CONFIG_DIR="${DATA_HOME}/omarchy/homeassistant"
+source "$(dirname -- "${BASH_SOURCE[0]}")/local-homeassistant.sh"
 
 if [[ -z "${HOME:-}" ]]; then
   exit 1
@@ -85,10 +82,6 @@ ensure_docker() {
   fail "Docker is installed, but its service is not available. Start Docker and try again."
 }
 
-docker_exec() {
-  "${docker_cmd[@]}" "$@"
-}
-
 wait_for_server() {
   local attempt
   for ((attempt = 0; attempt < 45; attempt++)); do
@@ -110,24 +103,16 @@ PY
   return 1
 }
 
+check_data_path
 ensure_docker
+inspect_container
 
-if ! mkdir -p "$CONFIG_DIR" || ! chmod 700 "$CONFIG_DIR"; then
-  fail "The local Home Assistant data directory could not be created."
-fi
-
-if docker_exec container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-  managed="$(docker_exec container inspect \
-    --format '{{ index .Config.Labels "io.omarchy.homeassistant-ac.managed" }}' \
-    "$CONTAINER_NAME" 2>/dev/null || true)"
-  if [[ "$managed" != "true" ]]; then
-    fail "A different Docker container already uses the name $CONTAINER_NAME."
+if [[ -n "$container_id" ]]; then
+  if [[ ! -d "$CONFIG_DIR" ]]; then
+    fail "The existing Home Assistant data directory is missing."
   fi
-
-  running="$(docker_exec container inspect --format '{{.State.Running}}' \
-    "$CONTAINER_NAME" 2>/dev/null || true)"
   if [[ "$running" != "true" ]]; then
-    if ! docker_exec start "$CONTAINER_NAME" >&2; then
+    if ! docker_exec start "$container_id" >&2; then
       fail "The existing Home Assistant container could not be started."
     fi
   fi
@@ -139,6 +124,8 @@ if docker_exec container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   fi
   exit 0
 fi
+
+prepare_data
 
 if ! docker_exec image inspect "$IMAGE" >/dev/null 2>&1; then
   if ! docker_exec pull "$IMAGE" >&2; then

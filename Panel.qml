@@ -2656,8 +2656,8 @@ Panel {
       }
       localServerReady = false
       localServerMessage = ""
-      localServerError = parsed && parsed.error
-        ? String(parsed.error) : "The local Home Assistant setup could not be completed."
+      localServerError = parsed && (parsed.error || parsed.message)
+        ? String(parsed.error || parsed.message) : "The local Home Assistant setup could not be completed."
     } catch (e) {
       localServerReady = false
       localServerMessage = ""
@@ -2726,7 +2726,7 @@ Panel {
   function uninstallNotice(mode) {
     var selectedMode = String(mode || uninstallMode)
     if (selectedMode === "everything") {
-      return "Removes this plugin, its saved data, the external logger if configured, and the plugin-managed local Home Assistant container and data if present. Docker itself, its image, and unrelated containers stay untouched. Docker may ask for administrator approval."
+      return "Removes the plugin, saved data, any configured logger and the plugin’s local Home Assistant installation. If Docker checks or data ownership checks fail, removal stops. Choose Remove app + logger to keep Home Assistant. Docker may ask for administrator approval."
     }
     if (selectedMode === "app_logger") {
       return "Removes this plugin, its saved connection and local chart, and the external logger if configured. A local Home Assistant container and its data stay untouched."
